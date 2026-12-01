@@ -78,7 +78,7 @@
         <Button
             android:id="@+id/btnDaftar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_marginTop="20dp"
             android:text="Daftar" />
 
@@ -97,6 +97,8 @@
             android:layout_marginTop="16dp"
             android:gravity="center"
             android:padding="8dp"
+            android:textColor="?attr/colorPrimary"
+            android:textStyle="bold"
             android:text="Sudah punya akun? Masuk" />
     </LinearLayout>
 </ScrollView>

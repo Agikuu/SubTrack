@@ -113,7 +113,8 @@ class SubscriptionDetailActivity : AppCompatActivity() {
         binding.btnCatatBayar.text = when {
             s.status != Konstanta.STATUS_AKTIF -> "Langganan tidak aktif"
             SubCalc.bisaDicatat(s) -> "Catat Pembayaran"
-            else -> "Periode ini sudah dibayar"
+            s.siklusDibayar > 0 -> "Periode ini sudah dibayar"
+            else -> "Belum waktunya dibayar"
         }
     }
 

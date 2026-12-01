@@ -7,6 +7,9 @@ import com.example.subtrack.data.Konstanta
 import com.example.subtrack.data.SubCalc
 import com.example.subtrack.data.Subscription
 import com.example.subtrack.databinding.ItemSubscriptionBinding
+import androidx.core.content.ContextCompat
+import com.example.subtrack.R
+import com.example.subtrack.data.StatusBayar
 
 class SubscriptionAdapter(
     private val onClick: (Subscription) -> Unit
@@ -41,6 +44,12 @@ class SubscriptionAdapter(
 
         holder.b.tvStatus.text =
             if (s.status == Konstanta.STATUS_AKTIF) "Aktif" else "Tidak aktif"
+        val warnaTempo = if (SubCalc.statusBayar(s) == StatusBayar.TERLAMBAT) {
+            ContextCompat.getColor(holder.itemView.context, R.color.danger)
+        } else {
+            holder.b.tvKategori.currentTextColor
+        }
+        holder.b.tvJatuhTempo.setTextColor(warnaTempo)
         holder.itemView.setOnClickListener { onClick(s) }
     }
 }

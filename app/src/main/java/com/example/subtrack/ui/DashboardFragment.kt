@@ -68,6 +68,7 @@ class DashboardFragment : Fragment() {
         b.tvTahunan.text = SubCalc.rupiah(SubCalc.totalTahunan(daftar))
 
         val jumlahTerlambat = aktif.count { SubCalc.statusBayar(it) == StatusBayar.TERLAMBAT }
+        b.tvTerlambat.text = "$jumlahTerlambat pembayaran terlambat"
         b.tvTerlambat.visibility = if (jumlahTerlambat > 0) View.VISIBLE else View.GONE
 
         val mendatang = aktif
