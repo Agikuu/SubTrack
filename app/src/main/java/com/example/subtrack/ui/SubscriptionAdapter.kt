@@ -33,8 +33,12 @@ class SubscriptionAdapter(
         holder.b.tvNama.text = s.namaLayanan
         holder.b.tvKategori.text = s.kategori
         holder.b.tvHarga.text = "${SubCalc.rupiah(s.harga.toDouble())} / $satuan"
+
+        val statusBayar = SubCalc.teksStatusBayar(s)
+        val tambahan = if (statusBayar.isEmpty()) "" else " ($statusBayar)"
         holder.b.tvJatuhTempo.text =
-            "Jatuh tempo: ${SubCalc.tanggal(SubCalc.jatuhTempoBerikutnya(s))}"
+            "Jatuh tempo: ${SubCalc.tanggal(SubCalc.jatuhTempoAktif(s))}$tambahan"
+
         holder.b.tvStatus.text =
             if (s.status == Konstanta.STATUS_AKTIF) "Aktif" else "Tidak aktif"
         holder.itemView.setOnClickListener { onClick(s) }

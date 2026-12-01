@@ -22,6 +22,7 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAddEditSubscriptionBinding
     private var idEdit: String? = null
     private var tanggalDipilih: Calendar? = null
+    private var langgananLama: Subscription? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,7 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
     }
 
     private fun isiForm(s: Subscription) {
+        langgananLama = s
         binding.etNama.setText(s.namaLayanan)
         binding.spKategori.setSelection(Konstanta.KATEGORI.indexOf(s.kategori).coerceAtLeast(0))
         binding.etHarga.setText(s.harga.toString())
@@ -68,7 +70,8 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
             binding.rbBulanan.isChecked = true
         }
 
-        s.tanggalPembayaran?.toDate()?.let { tgl ->
+        // form menampilkan jatuh tempo yang sedang ditunggu, bukan tanggal awal
+        SubCalc.jatuhTempoAktif(s)?.let { tgl ->
             tanggalDipilih = Calendar.getInstance().apply { time = tgl }
             binding.btnTanggal.text = SubCalc.tanggal(tgl)
         }
@@ -124,16 +127,26 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
         if (!valid) return
 
         // harga dan tanggalDipilih tidak mungkin null di sini karena sudah divalidasi
+        val periodeBaru = if (binding.rbTahunan.isChecked) {
+            Konstanta.PERIODE_TAHUNAN
+        } else {
+            Konstanta.PERIODE_BULANAN
+        }
+        val tanggalBaru = Timestamp(tanggalDipilih!!.time)
+        val lama = langgananLama
+        val tempoLama = lama?.let { SubCalc.jatuhTempoAktif(it) }
+        val jadwalBerubah = lama != null && (
+                tempoLama == null || tanggalBaru != Timestamp(tempoLama) || periodeBaru != lama.periode
+                )
+        // jadwal tidak berubah: pertahankan tanggal awal lama supaya hitungan siklus tetap benar
+        val tanggalSimpan = if (lama != null && !jadwalBerubah) lama.tanggalPembayaran else tanggalBaru
+
         val langganan = Subscription(
             namaLayanan = nama,
             kategori = binding.spKategori.selectedItem.toString(),
             harga = harga!!,
-            periode = if (binding.rbTahunan.isChecked) {
-                Konstanta.PERIODE_TAHUNAN
-            } else {
-                Konstanta.PERIODE_BULANAN
-            },
-            tanggalPembayaran = Timestamp(tanggalDipilih!!.time),
+            periode = periodeBaru,
+            tanggalPembayaran = tanggalSimpan,
             status = if (binding.rbAktif.isChecked) {
                 Konstanta.STATUS_AKTIF
             } else {
@@ -155,7 +168,7 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
         if (id == null) {
             SubscriptionRepository.tambah(langganan, sukses, gagal)
         } else {
-            SubscriptionRepository.perbarui(id, langganan, sukses, gagal)
+            SubscriptionRepository.perbarui(id, langganan, sukses, gagal, resetSiklus = jadwalBerubah)
         }
     }
 

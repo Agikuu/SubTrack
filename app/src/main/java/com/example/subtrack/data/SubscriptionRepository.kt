@@ -73,8 +73,16 @@ object SubscriptionRepository {
             .addOnFailureListener { onGagal(it.localizedMessage ?: "Gagal menyimpan") }
     }
 
-    fun perbarui(id: String, s: Subscription, onSukses: () -> Unit, onGagal: (String) -> Unit) {
-        val data = isiForm(s) + mapOf("updatedAt" to FieldValue.serverTimestamp())
+    fun perbarui(
+        id: String,
+        s: Subscription,
+        onSukses: () -> Unit,
+        onGagal: (String) -> Unit,
+        resetSiklus: Boolean = false
+    ) {
+        var data = isiForm(s) + mapOf("updatedAt" to FieldValue.serverTimestamp())
+        // tanggal atau periode diganti berarti jadwal tagihan dimulai dari awal lagi
+        if (resetSiklus) data = data + mapOf("siklusDibayar" to 0L)
         koleksi.document(id).update(data)
             .addOnSuccessListener { onSukses() }
             .addOnFailureListener { onGagal(it.localizedMessage ?: "Gagal memperbarui") }
