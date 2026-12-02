@@ -7,4 +7,18 @@
     <color name="primary_container">#E0E7FF</color>
     <color name="on_primary_container">#1E1B4B</color>
     <color name="danger">#DC2626</color>
+
+    <color name="bg_app">#F5F6FA</color>
+    <color name="card_bg">#FFFFFF</color>
+
+    <color name="chip_info_bg">#E0E7FF</color>
+    <color name="chip_info_fg">#3730A3</color>
+    <color name="chip_sukses_bg">#DCFCE7</color>
+    <color name="chip_sukses_fg">#166534</color>
+    <color name="chip_peringatan_bg">#FEF3C7</color>
+    <color name="chip_peringatan_fg">#92400E</color>
+    <color name="chip_bahaya_bg">#FEE2E2</color>
+    <color name="chip_bahaya_fg">#991B1B</color>
+    <color name="chip_netral_bg">#E5E7EB</color>
+    <color name="chip_netral_fg">#4B5563</color>
 </resources>

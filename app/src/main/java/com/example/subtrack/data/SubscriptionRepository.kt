@@ -81,10 +81,13 @@ object SubscriptionRepository {
         resetSiklus: Boolean = false
     ) {
         var data = isiForm(s) + mapOf("updatedAt" to FieldValue.serverTimestamp())
-        // tanggal atau periode diganti berarti jadwal tagihan dimulai dari awal lagi
+        // tanggal diganti berarti jadwal tagihan dimulai dari awal lagi
         if (resetSiklus) {
             data = data + mapOf("siklusDibayar" to 0L, "bulanDibayar" to 0L, "hariDibayar" to 0L)
         }
+        koleksi.document(id).update(data)
+            .addOnSuccessListener { onSukses() }
+            .addOnFailureListener { onGagal(it.localizedMessage ?: "Gagal memperbarui") }
     }
 
     fun hapus(id: String, onSukses: () -> Unit, onGagal: (String) -> Unit) {
