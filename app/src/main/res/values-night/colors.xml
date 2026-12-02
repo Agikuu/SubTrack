@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#818CF8</color>
+    <color name="on_primary">#1E1B4B</color>
+    <color name="primary_container">#312E81</color>
+    <color name="on_primary_container">#E0E7FF</color>
+    <color name="danger">#F87171</color>
+
+    <color name="bg_app">#121218</color>
+    <color name="card_bg">#1E1E26</color>
+
+    <color name="chip_info_bg">#312E81</color>
+    <color name="chip_info_fg">#C7D2FE</color>
+    <color name="chip_sukses_bg">#14532D</color>
+    <color name="chip_sukses_fg">#BBF7D0</color>
+    <color name="chip_peringatan_bg">#78350F</color>
+    <color name="chip_peringatan_fg">#FDE68A</color>
+    <color name="chip_bahaya_bg">#7F1D1D</color>
+    <color name="chip_bahaya_fg">#FECACA</color>
+    <color name="chip_netral_bg">#374151</color>
+    <color name="chip_netral_fg">#D1D5DB</color>
+</resources>
