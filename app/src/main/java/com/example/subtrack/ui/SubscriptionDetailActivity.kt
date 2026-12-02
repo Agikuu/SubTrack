@@ -20,6 +20,10 @@ import com.example.subtrack.data.SubscriptionRepository
 import com.example.subtrack.databinding.ActivitySubscriptionDetailBinding
 import com.example.subtrack.databinding.DialogCatatPembayaranBinding
 import com.google.firebase.firestore.ListenerRegistration
+import android.content.DialogInterface
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import androidx.core.widget.doAfterTextChanged
 
 class SubscriptionDetailActivity : AppCompatActivity() {
 
@@ -95,7 +99,7 @@ class SubscriptionDetailActivity : AppCompatActivity() {
 
     private fun tampilkan(s: Subscription) {
         langgananSaatIni = s
-        val satuan = if (s.periode == Konstanta.PERIODE_TAHUNAN) "tahun" else "bulan"
+        val satuan = SubCalc.labelDurasi(SubCalc.durasiJumlah(s), SubCalc.durasiSatuan(s))
         val status = if (s.status == Konstanta.STATUS_AKTIF) "Aktif" else "Tidak aktif"
 
         binding.tvNama.text = s.namaLayanan
@@ -113,7 +117,7 @@ class SubscriptionDetailActivity : AppCompatActivity() {
         binding.btnCatatBayar.text = when {
             s.status != Konstanta.STATUS_AKTIF -> "Langganan tidak aktif"
             SubCalc.bisaDicatat(s) -> "Catat Pembayaran"
-            s.siklusDibayar > 0 -> "Periode ini sudah dibayar"
+            SubCalc.pernahBayar(s) -> "Periode ini sudah dibayar"
             else -> "Belum waktunya dibayar"
         }
     }
@@ -143,38 +147,95 @@ class SubscriptionDetailActivity : AppCompatActivity() {
             return
         }
         val tempo = SubCalc.jatuhTempoAktif(s) ?: return
-        val tempoBerikutnya = SubCalc.jatuhTempoAktif(s.copy(siklusDibayar = s.siklusDibayar + 1))
 
         fotoBase64 = null
         val form = DialogCatatPembayaranBinding.inflate(layoutInflater)
         dialogBinding = form
-        form.tvRingkasan.text = listOf(
-            "Nominal: ${SubCalc.rupiah(s.harga.toDouble())}",
-            "Untuk jatuh tempo: ${SubCalc.tanggal(tempo)}",
-            "Setelah dicatat, jatuh tempo berikutnya: ${SubCalc.tanggal(tempoBerikutnya)}"
-        ).joinToString(System.lineSeparator())
-        form.btnPilihFoto.setOnClickListener { pilihFoto.launch("image/*") }
 
-        AlertDialog.Builder(this)
+        form.tvRingkasan.text = "Untuk jatuh tempo: ${SubCalc.tanggal(tempo)}"
+        form.etNominal.setText(s.harga.toString())
+        form.etDurasi.setText(SubCalc.durasiJumlah(s).toString())
+        form.spSatuan.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, Konstanta.SATUAN_TAMPIL
+        )
+        form.spSatuan.setSelection(
+            Konstanta.SATUAN.indexOf(SubCalc.durasiSatuan(s)).coerceAtLeast(0)
+        )
+
+        fun bacaDurasi(): Long? =
+            form.etDurasi.text.toString().trim().toLongOrNull()?.takeIf { it in 1..999 }
+
+        fun satuanDipilih(): String = Konstanta.SATUAN[form.spSatuan.selectedItemPosition]
+
+        fun perbaruiHasil() {
+            val durasi = bacaDurasi()
+            form.tvHasil.text = if (durasi == null) {
+                "Durasi belum valid"
+            } else {
+                val baru = SubCalc.jatuhTempoSetelah(s, durasi, satuanDipilih())
+                "Setelah dicatat, jatuh tempo berikutnya: ${SubCalc.tanggal(baru)}"
+            }
+        }
+
+        form.etDurasi.doAfterTextChanged { perbaruiHasil() }
+        form.spSatuan.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?, view: View?, position: Int, id: Long
+            ) {
+                perbaruiHasil()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        form.btnPilihFoto.setOnClickListener { pilihFoto.launch("image/*") }
+        perbaruiHasil()
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Catat pembayaran")
             .setView(form.root)
             .setNegativeButton("Batal", null)
-            .setPositiveButton("Simpan") { _, _ ->
-                binding.btnCatatBayar.isEnabled = false
-                PaymentRepository.catat(
-                    langganan = s,
-                    untukJatuhTempo = tempo,
-                    catatan = form.etCatatan.text.toString().trim(),
-                    fotoBase64 = fotoBase64,
-                    onSukses = { toast("Pembayaran dicatat") },
-                    onGagal = { pesan ->
-                        binding.btnCatatBayar.isEnabled = true
-                        toast(pesan)
-                    }
-                )
-            }
+            .setPositiveButton("Simpan", null) // diatur ulang di bawah agar dialog tidak menutup saat input salah
             .setOnDismissListener { dialogBinding = null }
-            .show()
+            .create()
+        dialog.show()
+
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            form.tilNominal.error = null
+            form.tilDurasi.error = null
+
+            val nominal = form.etNominal.text.toString().trim().toLongOrNull()
+            if (nominal == null || nominal <= 0) {
+                form.tilNominal.error = "Nominal harus lebih dari 0"
+                return@setOnClickListener
+            }
+            val durasi = bacaDurasi()
+            if (durasi == null) {
+                form.tilDurasi.error = "Isi angka 1 sampai 999"
+                return@setOnClickListener
+            }
+            val foto = fotoBase64
+            if (foto == null) {
+                toast("Foto bukti wajib dilampirkan")
+                return@setOnClickListener
+            }
+
+            dialog.dismiss()
+            binding.btnCatatBayar.isEnabled = false
+            PaymentRepository.catat(
+                langganan = s,
+                untukJatuhTempo = tempo,
+                nominal = nominal,
+                durasiJumlah = durasi,
+                durasiSatuan = satuanDipilih(),
+                catatan = form.etCatatan.text.toString().trim(),
+                fotoBase64 = foto,
+                onSukses = { toast("Pembayaran dicatat") },
+                onGagal = { pesan ->
+                    binding.btnCatatBayar.isEnabled = true
+                    toast(pesan)
+                }
+            )
+        }
     }
 
     /** Dipanggil setelah pengguna memilih gambar. Gambar diperkecil lalu ditampilkan sebagai pratinjau. */

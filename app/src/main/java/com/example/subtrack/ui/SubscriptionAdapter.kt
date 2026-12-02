@@ -31,7 +31,7 @@ class SubscriptionAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val s = data[position]
-        val satuan = if (s.periode == Konstanta.PERIODE_TAHUNAN) "tahun" else "bulan"
+        val satuan = SubCalc.labelDurasi(SubCalc.durasiJumlah(s), SubCalc.durasiSatuan(s))
 
         holder.b.tvNama.text = s.namaLayanan
         holder.b.tvKategori.text = s.kategori

@@ -82,10 +82,9 @@ object SubscriptionRepository {
     ) {
         var data = isiForm(s) + mapOf("updatedAt" to FieldValue.serverTimestamp())
         // tanggal atau periode diganti berarti jadwal tagihan dimulai dari awal lagi
-        if (resetSiklus) data = data + mapOf("siklusDibayar" to 0L)
-        koleksi.document(id).update(data)
-            .addOnSuccessListener { onSukses() }
-            .addOnFailureListener { onGagal(it.localizedMessage ?: "Gagal memperbarui") }
+        if (resetSiklus) {
+            data = data + mapOf("siklusDibayar" to 0L, "bulanDibayar" to 0L, "hariDibayar" to 0L)
+        }
     }
 
     fun hapus(id: String, onSukses: () -> Unit, onGagal: (String) -> Unit) {
@@ -99,7 +98,8 @@ object SubscriptionRepository {
         "namaLayanan" to s.namaLayanan,
         "kategori" to s.kategori,
         "harga" to s.harga,
-        "periode" to s.periode,
+        "durasiJumlah" to s.durasiJumlah,
+        "durasiSatuan" to s.durasiSatuan,
         // form sudah memastikan tanggal terisi sebelum fungsi ini dipanggil
         "tanggalPembayaran" to (s.tanggalPembayaran ?: Timestamp.now()),
         "status" to s.status

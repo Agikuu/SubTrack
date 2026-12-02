@@ -8,6 +8,8 @@ data class Payment(
     val userId: String = "",
     val subscriptionId: String = "",
     val nominal: Long = 0L,
+    val durasiJumlah: Long = 0L,   // 0 = pembayaran lama, durasi tidak tercatat
+    val durasiSatuan: String = "",
     val catatan: String = "",
     val adaFoto: Boolean = false,
     val untukJatuhTempo: Timestamp? = null,

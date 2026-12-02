@@ -60,27 +60,37 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Periode pembayaran" />
+            android:text="Durasi sekali bayar" />
 
-        <RadioGroup
-            android:id="@+id/rgPeriode"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <RadioButton
-                android:id="@+id/rbBulanan"
-                android:layout_width="wrap_content"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDurasi"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="Bulanan" />
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:hint="Jumlah">
 
-            <RadioButton
-                android:id="@+id/rbTahunan"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="Tahunan" />
-        </RadioGroup>
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDurasi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:text="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <Spinner
+                android:id="@+id/spSatuan"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"

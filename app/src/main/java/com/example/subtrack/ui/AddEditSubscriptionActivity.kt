@@ -33,6 +33,11 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
             this, android.R.layout.simple_spinner_dropdown_item, Konstanta.KATEGORI
         )
 
+        binding.spSatuan.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, Konstanta.SATUAN_TAMPIL
+        )
+        binding.spSatuan.setSelection(Konstanta.SATUAN.indexOf(Konstanta.SATUAN_BULAN))
+
         idEdit = intent.getStringExtra(EXTRA_ID)
         idEdit?.let { id ->
             binding.tvJudul.text = "Edit Langganan"
@@ -64,11 +69,10 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
         binding.spKategori.setSelection(Konstanta.KATEGORI.indexOf(s.kategori).coerceAtLeast(0))
         binding.etHarga.setText(s.harga.toString())
 
-        if (s.periode == Konstanta.PERIODE_TAHUNAN) {
-            binding.rbTahunan.isChecked = true
-        } else {
-            binding.rbBulanan.isChecked = true
-        }
+        binding.etDurasi.setText(SubCalc.durasiJumlah(s).toString())
+        binding.spSatuan.setSelection(
+            Konstanta.SATUAN.indexOf(SubCalc.durasiSatuan(s)).coerceAtLeast(0)
+        )
 
         // form menampilkan jatuh tempo yang sedang ditunggu, bukan tanggal awal
         SubCalc.jatuhTempoAktif(s)?.let { tgl ->
@@ -104,8 +108,10 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
     private fun simpan() {
         val nama = binding.etNama.text.toString().trim()
         val harga = binding.etHarga.text.toString().trim().toLongOrNull()
+        val durasi = binding.etDurasi.text.toString().trim().toLongOrNull()
         binding.tilNama.error = null
         binding.tilHarga.error = null
+        binding.tilDurasi.error = null
 
         var valid = true
         if (nama.isEmpty()) {
@@ -116,8 +122,8 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
             binding.tilHarga.error = "Harga harus berupa angka lebih dari 0"
             valid = false
         }
-        if (binding.rgPeriode.checkedRadioButtonId == -1) {
-            toast("Pilih periode pembayaran")
+        if (durasi == null || durasi < 1 || durasi > 999) {
+            binding.tilDurasi.error = "Isi angka 1 sampai 999"
             valid = false
         }
         if (tanggalDipilih == null) {
@@ -126,26 +132,21 @@ class AddEditSubscriptionActivity : AppCompatActivity() {
         }
         if (!valid) return
 
-        // harga dan tanggalDipilih tidak mungkin null di sini karena sudah divalidasi
-        val periodeBaru = if (binding.rbTahunan.isChecked) {
-            Konstanta.PERIODE_TAHUNAN
-        } else {
-            Konstanta.PERIODE_BULANAN
-        }
+        // harga, durasi, dan tanggalDipilih tidak mungkin null di sini karena sudah divalidasi
         val tanggalBaru = Timestamp(tanggalDipilih!!.time)
         val lama = langgananLama
         val tempoLama = lama?.let { SubCalc.jatuhTempoAktif(it) }
-        val jadwalBerubah = lama != null && (
-                tempoLama == null || tanggalBaru != Timestamp(tempoLama) || periodeBaru != lama.periode
-                )
-        // jadwal tidak berubah: pertahankan tanggal awal lama supaya hitungan siklus tetap benar
+        // hanya tanggal yang diganti yang mengulang jadwal; mengubah durasi bawaan tidak menggeser jatuh tempo
+        val jadwalBerubah = lama != null && (tempoLama == null || tanggalBaru != Timestamp(tempoLama))
+        // jadwal tidak berubah: pertahankan tanggal awal lama supaya hitungan tetap benar
         val tanggalSimpan = if (lama != null && !jadwalBerubah) lama.tanggalPembayaran else tanggalBaru
 
         val langganan = Subscription(
             namaLayanan = nama,
             kategori = binding.spKategori.selectedItem.toString(),
             harga = harga!!,
-            periode = periodeBaru,
+            durasiJumlah = durasi!!,
+            durasiSatuan = Konstanta.SATUAN[binding.spSatuan.selectedItemPosition],
             tanggalPembayaran = tanggalSimpan,
             status = if (binding.rbAktif.isChecked) {
                 Konstanta.STATUS_AKTIF

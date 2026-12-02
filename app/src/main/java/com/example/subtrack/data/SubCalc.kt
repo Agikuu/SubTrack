@@ -20,16 +20,65 @@ object SubCalc {
 
     private val lokalIndonesia = Locale("id", "ID")
 
+    private const val HARI_PER_TAHUN = 365.25
+    private const val HARI_PER_BULAN = HARI_PER_TAHUN / 12
+
+    /** Jatuh tempo dalam jarak sekian hari dari sekarang dianggap segera. */
+    private const val BATAS_HARI_SEGERA = 7
+
+    /** Pembayaran boleh dicatat paling cepat sekian hari sebelum jatuh tempo. */
+    private const val BATAS_HARI_MUKA = 14
+
     fun aktif(daftar: List<Subscription>): List<Subscription> =
         daftar.filter { it.status == Konstanta.STATUS_AKTIF }
 
-    /** Biaya per bulan: langganan tahunan dibagi 12. */
-    fun biayaBulanan(s: Subscription): Double =
-        if (s.periode == Konstanta.PERIODE_TAHUNAN) s.harga / 12.0 else s.harga.toDouble()
+    // ---------- durasi ----------
 
-    /** Biaya per tahun: langganan bulanan dikali 12. */
-    fun biayaTahunan(s: Subscription): Double =
-        if (s.periode == Konstanta.PERIODE_TAHUNAN) s.harga.toDouble() else s.harga * 12.0
+    /** Jumlah durasi bawaan. Data lama (belum punya durasi) dianggap 1. */
+    fun durasiJumlah(s: Subscription): Long = if (s.durasiJumlah > 0) s.durasiJumlah else 1L
+
+    /** Satuan durasi bawaan. Data lama dibaca dari field periode. */
+    fun durasiSatuan(s: Subscription): String = when {
+        s.durasiSatuan.isNotEmpty() -> s.durasiSatuan
+        s.periode == Konstanta.PERIODE_TAHUNAN -> Konstanta.SATUAN_TAHUN
+        else -> Konstanta.SATUAN_BULAN
+    }
+
+    /** Contoh: (1, bulan) menjadi "bulan", (3, bulan) menjadi "3 bulan". */
+    fun labelDurasi(jumlah: Long, satuan: String): String =
+        if (jumlah == 1L) satuan else "$jumlah $satuan"
+
+    /** Berapa bulan kalender yang ditambahkan oleh durasi ini. */
+    fun bulanDari(satuan: String, jumlah: Long): Long = when (satuan) {
+        Konstanta.SATUAN_BULAN -> jumlah
+        Konstanta.SATUAN_TAHUN -> jumlah * 12
+        else -> 0L
+    }
+
+    /** Berapa hari yang ditambahkan oleh durasi ini. */
+    fun hariDari(satuan: String, jumlah: Long): Long = when (satuan) {
+        Konstanta.SATUAN_HARI -> jumlah
+        Konstanta.SATUAN_MINGGU -> jumlah * 7
+        else -> 0L
+    }
+
+    private fun hariPerSatuan(satuan: String): Double = when (satuan) {
+        Konstanta.SATUAN_HARI -> 1.0
+        Konstanta.SATUAN_MINGGU -> 7.0
+        Konstanta.SATUAN_TAHUN -> HARI_PER_TAHUN
+        else -> HARI_PER_BULAN
+    }
+
+    private fun hariSatuSiklus(s: Subscription): Double =
+        durasiJumlah(s) * hariPerSatuan(durasiSatuan(s))
+
+    // ---------- biaya ----------
+
+    /** Biaya per bulan, dihitung dari harga dibagi panjang durasi. */
+    fun biayaBulanan(s: Subscription): Double = s.harga / hariSatuSiklus(s) * HARI_PER_BULAN
+
+    /** Biaya per tahun. */
+    fun biayaTahunan(s: Subscription): Double = s.harga / hariSatuSiklus(s) * HARI_PER_TAHUN
 
     fun totalBulanan(daftar: List<Subscription>): Double =
         aktif(daftar).sumOf { biayaBulanan(it) }
@@ -37,35 +86,7 @@ object SubCalc {
     fun totalTahunan(daftar: List<Subscription>): Double =
         aktif(daftar).sumOf { biayaTahunan(it) }
 
-    /** Tanggal pembayaran berikutnya yang belum lewat dari hari ini. */
-    fun jatuhTempoBerikutnya(s: Subscription): Date? {
-        val awal = s.tanggalPembayaran?.toDate() ?: return null
-        val langkahBulan = if (s.periode == Konstanta.PERIODE_TAHUNAN) 12 else 1
-
-        val hariIni = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.time
-
-        var kelipatan = 0
-        while (true) {
-            val kandidat = Calendar.getInstance().apply {
-                time = awal
-                add(Calendar.MONTH, kelipatan * langkahBulan)
-            }.time
-            // batas 1200 hanya pengaman agar perulangan tidak pernah tak berujung
-            if (!kandidat.before(hariIni) || kelipatan > 1200) return kandidat
-            kelipatan++
-        }
-    }
-
-    /** Jatuh tempo dalam jarak sekian hari dari sekarang dianggap segera. */
-    private const val BATAS_HARI_SEGERA = 7
-
-    /** Pembayaran boleh dicatat paling cepat sekian hari sebelum jatuh tempo. */
-    private const val BATAS_HARI_MUKA = 14
+    // ---------- tanggal ----------
 
     private fun awalHari(date: Date): Date = Calendar.getInstance().apply {
         time = date
@@ -81,21 +102,38 @@ object SubCalc {
         return Math.round(selisihMs / 86_400_000.0)
     }
 
-    private fun langkahBulan(s: Subscription): Int =
+    /** Dipakai hanya oleh data lama: satu siklus = 1 atau 12 bulan sesuai field periode. */
+    private fun langkahBulanLama(s: Subscription): Int =
         if (s.periode == Konstanta.PERIODE_TAHUNAN) 12 else 1
 
     /**
-     * Jatuh tempo yang sedang ditunggu: tanggal awal ditambah (siklusDibayar x periode).
-     * Dihitung langsung dari tanggal awal, jadi tanggal 31 tidak bergeser ke 28 untuk seterusnya.
+     * Jatuh tempo yang sedang ditunggu: tanggal awal + bulan terbayar + hari terbayar.
+     * Bulan dihitung langsung dari tanggal awal, jadi tanggal 31 tidak bergeser ke 28 untuk seterusnya.
      */
     fun jatuhTempoAktif(s: Subscription): Date? {
         val awal = s.tanggalPembayaran?.toDate() ?: return null
-        val tambahBulan = s.siklusDibayar * langkahBulan(s)
+        val totalBulan = s.siklusDibayar * langkahBulanLama(s) + s.bulanDibayar
         return Calendar.getInstance().apply {
             time = awal
-            add(Calendar.MONTH, tambahBulan.toInt())
+            add(Calendar.MONTH, totalBulan.toInt())
+            add(Calendar.DAY_OF_MONTH, s.hariDibayar.toInt())
         }.time
     }
+
+    /** Perkiraan jatuh tempo kalau satu pembayaran berdurasi (jumlah, satuan) dicatat sekarang. */
+    fun jatuhTempoSetelah(s: Subscription, jumlah: Long, satuan: String): Date? =
+        jatuhTempoAktif(
+            s.copy(
+                bulanDibayar = s.bulanDibayar + bulanDari(satuan, jumlah),
+                hariDibayar = s.hariDibayar + hariDari(satuan, jumlah)
+            )
+        )
+
+    /** True jika langganan ini pernah dicatat pembayarannya (termasuk data lama). */
+    fun pernahBayar(s: Subscription): Boolean =
+        s.siklusDibayar > 0 || s.bulanDibayar > 0 || s.hariDibayar > 0
+
+    // ---------- status ----------
 
     fun statusBayar(s: Subscription): StatusBayar {
         if (s.status != Konstanta.STATUS_AKTIF) return StatusBayar.TIDAK_AKTIF
@@ -105,7 +143,7 @@ object SubCalc {
             sisa < 0 -> StatusBayar.TERLAMBAT
             sisa == 0L -> StatusBayar.HARI_INI
             sisa <= BATAS_HARI_SEGERA -> StatusBayar.SEGERA
-            s.siklusDibayar > 0 -> StatusBayar.SUDAH_DIBAYAR
+            pernahBayar(s) -> StatusBayar.SUDAH_DIBAYAR
             else -> StatusBayar.BELUM_JATUH_TEMPO
         }
     }
@@ -131,6 +169,8 @@ object SubCalc {
         return selisihHari(tempo) <= BATAS_HARI_MUKA
     }
 
+    // ---------- format ----------
+
     fun rupiah(nilai: Double): String {
         val format = NumberFormat.getCurrencyInstance(lokalIndonesia)
         format.maximumFractionDigits = 0
@@ -141,6 +181,4 @@ object SubCalc {
         if (date == null) return "-"
         return SimpleDateFormat("dd MMM yyyy", lokalIndonesia).format(date)
     }
-
-
 }

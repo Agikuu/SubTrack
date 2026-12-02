@@ -45,14 +45,17 @@ object PaymentRepository {
 
     /**
      * Mencatat satu pembayaran. Tiga penulisan dikirim sebagai satu batch:
-     * dokumen payments, dokumen bukti_foto (jika ada foto), dan kenaikan siklusDibayar.
-     * Hanya perlu dipanggil jika SubCalc.bisaDicatat(langganan) bernilai true.
+     * dokumen payments, dokumen bukti_foto, dan penambahan bulanDibayar / hariDibayar.
+     * Foto bukti wajib. Hanya perlu dipanggil jika SubCalc.bisaDicatat(langganan) bernilai true.
      */
     fun catat(
         langganan: Subscription,
         untukJatuhTempo: Date,
+        nominal: Long,
+        durasiJumlah: Long,
+        durasiSatuan: String,
         catatan: String,
-        fotoBase64: String?,
+        fotoBase64: String,
         onSukses: () -> Unit,
         onGagal: (String) -> Unit
     ) {
@@ -71,30 +74,31 @@ object PaymentRepository {
             mapOf(
                 "userId" to uid,
                 "subscriptionId" to langganan.id,
-                "nominal" to langganan.harga,
+                "nominal" to nominal,
+                "durasiJumlah" to durasiJumlah,
+                "durasiSatuan" to durasiSatuan,
                 "catatan" to catatan,
-                "adaFoto" to (fotoBase64 != null),
+                "adaFoto" to true,
                 "untukJatuhTempo" to Timestamp(untukJatuhTempo),
                 "tanggalBayar" to FieldValue.serverTimestamp()
             )
         )
 
-        if (fotoBase64 != null) {
-            batch.set(
-                koleksiFoto.document(refBayar.id),
-                mapOf(
-                    "userId" to uid,
-                    "paymentId" to refBayar.id,
-                    "data" to fotoBase64,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
+        batch.set(
+            koleksiFoto.document(refBayar.id),
+            mapOf(
+                "userId" to uid,
+                "paymentId" to refBayar.id,
+                "data" to fotoBase64,
+                "createdAt" to FieldValue.serverTimestamp()
             )
-        }
+        )
 
         batch.update(
             refLangganan,
             mapOf(
-                "siklusDibayar" to FieldValue.increment(1),
+                "bulanDibayar" to FieldValue.increment(SubCalc.bulanDari(durasiSatuan, durasiJumlah)),
+                "hariDibayar" to FieldValue.increment(SubCalc.hariDari(durasiSatuan, durasiJumlah)),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         )

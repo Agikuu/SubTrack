@@ -32,8 +32,13 @@ class PaymentAdapter(
         val untuk = SubCalc.tanggal(p.untukJatuhTempo?.toDate())
 
         holder.b.tvTanggal.text = "Dibayar $tanggalBayar"
+        val durasi = if (p.durasiJumlah > 0) {
+            " (${SubCalc.labelDurasi(p.durasiJumlah, p.durasiSatuan)})"
+        } else {
+            ""
+        }
         holder.b.tvDetail.text = listOfNotNull(
-            "${SubCalc.rupiah(p.nominal.toDouble())} untuk jatuh tempo $untuk",
+            "${SubCalc.rupiah(p.nominal.toDouble())} untuk jatuh tempo $untuk$durasi",
             if (p.catatan.isEmpty()) null else "Catatan: ${p.catatan}"
         ).joinToString(System.lineSeparator())
 
